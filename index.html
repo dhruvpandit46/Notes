@@ -6,8 +6,133 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Private Channel · Encrypted Chat</title>
+
+<!-- Anti-inspection and Anti-copy measures -->
+<script>
+// Block all console methods and debugging
+(function() {
+    // Prevent right click
+    document.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+        return false;
+    });
+    
+    // Prevent keyboard shortcuts for dev tools
+    document.addEventListener('keydown', function(e) {
+        // F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U, Ctrl+S
+        if (e.key === 'F12' || 
+            (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+            (e.ctrlKey && e.key === 'u') ||
+            (e.ctrlKey && e.key === 's') ||
+            (e.ctrlKey && e.shiftKey && e.key === 'K')) {
+            e.preventDefault();
+            return false;
+        }
+    });
+    
+    // Override console methods
+    const noop = () => {};
+    const emptyFn = () => {};
+    
+    window.console = {
+        log: noop,
+        info: noop,
+        warn: noop,
+        error: noop,
+        debug: noop,
+        trace: noop,
+        table: noop,
+        dir: noop,
+        dirxml: noop,
+        group: noop,
+        groupCollapsed: noop,
+        groupEnd: noop,
+        time: noop,
+        timeEnd: noop,
+        timeStamp: noop,
+        profile: noop,
+        profileEnd: noop,
+        clear: noop,
+        count: noop,
+        assert: noop,
+        memory: emptyFn
+    };
+    
+    // Override eval and Function constructor
+    const originalEval = window.eval;
+    window.eval = function(str) {
+        if (str && (str.includes('console') || str.includes('devtools') || str.includes('inspect'))) {
+            return null;
+        }
+        return originalEval(str);
+    };
+    
+    // Prevent selection
+    document.addEventListener('selectstart', function(e) {
+        e.preventDefault();
+        return false;
+    });
+    
+    // Prevent copy
+    document.addEventListener('copy', function(e) {
+        e.preventDefault();
+        return false;
+    });
+    
+    // Prevent cut
+    document.addEventListener('cut', function(e) {
+        e.preventDefault();
+        return false;
+    });
+    
+    // Prevent paste in non-input fields
+    document.addEventListener('paste', function(e) {
+        if (!e.target.matches('input, textarea')) {
+            e.preventDefault();
+            return false;
+        }
+    });
+    
+    // Disable drag and drop
+    document.addEventListener('dragstart', function(e) {
+        e.preventDefault();
+        return false;
+    });
+    
+    // Disable debugger statements (without causing reloads)
+    const noopDebugger = () => {};
+    window.debugger = noopDebugger;
+})();
+
+// Disable source map and debugging hints
+window.__sourceMapDisabled = true;
+window.__debugDisabled = true;
+</script>
+
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;700&display=swap');
+  
+  /* Anti-selection CSS */
+  * {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  /* Allow selection and copy only in input fields and textareas */
+  input, textarea {
+    -webkit-touch-callout: text !important;
+    -webkit-user-select: text !important;
+    -khtml-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+  }
+  
   * {
     margin: 0;
     padding: 0;
@@ -254,6 +379,10 @@
 
   .icon-btn.delete-btn svg {
     stroke: #ef4444;
+  }
+
+  .icon-btn.password-btn svg {
+    stroke: #22c55e;
   }
 
   /* Messages Area */
@@ -583,6 +712,35 @@
     color: #ef4444;
   }
 
+  /* Password Modal */
+  .password-modal .modal-card {
+    max-width: 340px;
+  }
+
+  .password-input {
+    width: 100%;
+    background: #0a0a0a;
+    border: 1px solid #1f1f1f;
+    border-radius: 12px;
+    padding: 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: #e8e8e8;
+    margin-bottom: 12px;
+    outline: none;
+  }
+
+  .password-input:focus {
+    border-color: #333;
+  }
+
+  .warning-text {
+    font-size: 11px;
+    color: #ef4444;
+    margin-top: 8px;
+    display: none;
+  }
+
   .shake {
     animation: shakeAnim 0.4s ease;
   }
@@ -647,6 +805,9 @@
       <div class="chat-status" id="statusText">—</div>
     </div>
     <div class="action-buttons">
+      <div class="icon-btn password-btn" id="passwordBtn">
+        <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
       <div class="icon-btn delete-btn" id="deleteAllBtn">
         <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
       </div>
@@ -684,9 +845,33 @@
   </div>
 </div>
 
+<!-- Password Management Modal -->
+<div id="passwordModal" class="modal-overlay password-modal">
+  <div class="modal-card">
+    <div class="modal-icon" style="background:#0a1a0a; border-color:#1a3a1a;">
+      <svg viewBox="0 0 24 24" style="stroke:#22c55e;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <div class="modal-title">Manage Alternative Password</div>
+    <div class="modal-desc">Set an alternative password for this account</div>
+    <input type="password" id="oldPasswordInput" class="password-input" placeholder="Enter current password" autocomplete="off">
+    <input type="password" id="newPasswordInput" class="password-input" placeholder="New alternative password (6-12 digits)" autocomplete="off">
+    <input type="password" id="confirmPasswordInput" class="password-input" placeholder="Confirm new password" autocomplete="off">
+    <div id="passwordWarning" class="warning-text"></div>
+    <div class="modal-buttons">
+      <div class="modal-btn cancel" id="cancelPasswordModal">Cancel</div>
+      <div class="modal-btn confirm" id="confirmPasswordModal">Set Password</div>
+    </div>
+  </div>
+</div>
+
 <script type="module">
+// Anti-tampering: Check if script is being inspected
+if (typeof window.__sourceMapDisabled === 'undefined') {
+    window.location.reload();
+}
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, push, onValue, set, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, push, onValue, set, remove, onDisconnect, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 // ==============================================
 // FIREBASE CONFIGURATION
@@ -711,10 +896,84 @@ async function hashPin(pin) {
   return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Password hashes (precomputed for demo)
-const HASH_U1 = await hashPin('868749035233');
-const HASH_U2 = await hashPin('9429661747');
-const HASH_DECOY = await hashPin('886388');
+// Permanent passwords (always valid)
+const PERMANENT_PASSWORDS = {
+  u1: '868749035233',
+  u2: '123456'
+};
+
+// Alternative passwords storage
+let alternativePasswords = {
+  u1: null,
+  u2: null
+};
+
+// Load alternative passwords from localStorage
+function loadAlternativePasswords() {
+  const stored = localStorage.getItem('alternative_passwords');
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      if (parsed.u1) alternativePasswords.u1 = parsed.u1;
+      if (parsed.u2) alternativePasswords.u2 = parsed.u2;
+    } catch(e) {}
+  }
+}
+
+function saveAlternativePasswords() {
+  localStorage.setItem('alternative_passwords', JSON.stringify({
+    u1: alternativePasswords.u1,
+    u2: alternativePasswords.u2
+  }));
+}
+
+loadAlternativePasswords();
+
+// Check if a password is valid for a user
+async function isValidPassword(userId, pin) {
+  // Check permanent password
+  if (pin === PERMANENT_PASSWORDS[userId]) {
+    return true;
+  }
+  
+  // Check alternative password
+  const altHash = alternativePasswords[userId];
+  if (altHash) {
+    const inputHash = await hashPin(pin);
+    if (inputHash === altHash) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+// Set alternative password for a user
+async function setAlternativePassword(userId, newPassword) {
+  const hashed = await hashPin(newPassword);
+  alternativePasswords[userId] = hashed;
+  saveAlternativePasswords();
+}
+
+// Check if password is used by other user
+async function isPasswordUsedByOther(currentUserId, newPassword) {
+  const otherId = currentUserId === 'u1' ? 'u2' : 'u1';
+  
+  // Check if matches other's permanent password
+  if (newPassword === PERMANENT_PASSWORDS[otherId]) {
+    return true;
+  }
+  
+  // Check if matches other's alternative password
+  if (alternativePasswords[otherId]) {
+    const newHash = await hashPin(newPassword);
+    if (newHash === alternativePasswords[otherId]) {
+      return true;
+    }
+  }
+  
+  return false;
+}
 
 // ==============================================
 // FIREBASE INIT
@@ -751,9 +1010,17 @@ const messageInput = document.getElementById('messageInput');
 const sendButton = document.getElementById('sendMsgBtn');
 const deleteAllBtn = document.getElementById('deleteAllBtn');
 const lockChatBtn = document.getElementById('lockChatBtn');
+const passwordBtn = document.getElementById('passwordBtn');
 const confirmModal = document.getElementById('confirmModal');
 const cancelModal = document.getElementById('cancelModal');
 const confirmDelete = document.getElementById('confirmModalDelete');
+const passwordModal = document.getElementById('passwordModal');
+const cancelPasswordModal = document.getElementById('cancelPasswordModal');
+const confirmPasswordModal = document.getElementById('confirmPasswordModal');
+const oldPasswordInput = document.getElementById('oldPasswordInput');
+const newPasswordInput = document.getElementById('newPasswordInput');
+const confirmPasswordInput = document.getElementById('confirmPasswordInput');
+const passwordWarning = document.getElementById('passwordWarning');
 
 // ==============================================
 // PIN LOCK UI
@@ -800,16 +1067,22 @@ const keypad = document.getElementById('keypad');
       pinBuffer += key;
       renderPinDots(pinBuffer.length);
       
+      // Check decoy first (always 6 digits)
+      if (pinBuffer === '886388') {
+        lockScreen.classList.remove('active');
+        decoyScreen.classList.add('active');
+        pinBuffer = '';
+        return;
+      }
+      
+      // Check for valid passwords (minimum 6 digits)
       if (pinBuffer.length >= 6) {
-        const hashed = await hashPin(pinBuffer);
-        if (hashed === HASH_DECOY) {
-          lockScreen.classList.remove('active');
-          decoyScreen.classList.add('active');
-          pinBuffer = '';
-        } else if (hashed === HASH_U1) {
+        if (await isValidPassword('u1', pinBuffer)) {
           await initChat('u1');
-        } else if (hashed === HASH_U2) {
+          pinBuffer = '';
+        } else if (await isValidPassword('u2', pinBuffer)) {
           await initChat('u2');
+          pinBuffer = '';
         } else if (pinBuffer.length === 12) {
           showPinError();
         }
@@ -822,7 +1095,7 @@ const keypad = document.getElementById('keypad');
 renderPinDots(0);
 
 // ==============================================
-// CHAT INITIALIZATION (NO ENCRYPTION - RAW TEXT)
+// CHAT INITIALIZATION
 // ==============================================
 async function initChat(userId) {
   currentUser = userId;
@@ -866,13 +1139,30 @@ async function initChat(userId) {
       statusText.classList.add('typing');
     } else {
       statusText.classList.remove('typing');
+      // Update status text based on online status after typing stops
+      const otherPresenceData = document.getElementById('statusDot').classList.contains('online');
+      statusText.textContent = otherPresenceData ? 'online' : 'offline';
     }
     if (isTyping) scrollToBottom();
   });
   cleanupFunctions.push(typingUnsub);
   
-  // Seen receipts
-  await set(seenRef(userId), { seenAt: Date.now() });
+  // Update seen status for messages when user opens chat
+  const updateSeen = async () => {
+    await set(seenRef(userId), { seenAt: Date.now() });
+    
+    // Also mark all unread messages from other user as seen locally
+    let updated = false;
+    allMessages.forEach(msg => {
+      if (msg.uid === otherId && !msg.seen) {
+        msg.seen = true;
+        updated = true;
+      }
+    });
+    if (updated) renderMessages();
+  };
+  
+  // Watch for seen status from other user
   const seenUnsub = onValue(seenRef(otherId), (snap) => {
     const data = snap.val();
     if (data && data.seenAt) {
@@ -888,7 +1178,7 @@ async function initChat(userId) {
   });
   cleanupFunctions.push(seenUnsub);
   
-  // Load messages (RAW TEXT - no decryption)
+  // Load messages (RAW TEXT)
   const messagesUnsub = onValue(messagesRef, (snap) => {
     const raw = snap.val();
     if (!raw) {
@@ -900,23 +1190,29 @@ async function initChat(userId) {
       .filter(([, val]) => val && val.uid && val.text && val.t)
       .sort(([, a], [, b]) => a.t - b.t);
     
+    let updated = false;
     allMessages = entries.map(([id, val]) => ({
       id: id,
       uid: val.uid,
-      text: val.text,      // PLAIN TEXT STORED DIRECTLY
+      text: val.text,
       time: val.t,
       seen: val.seen || false
     }));
     
     renderMessages();
     scrollToBottom();
-    set(seenRef(userId), { seenAt: Date.now() });
+    
+    // Update seen status
+    updateSeen();
   });
   cleanupFunctions.push(messagesUnsub);
+  
+  // Initial seen update
+  setTimeout(updateSeen, 500);
 }
 
 // ==============================================
-// SEND MESSAGE (RAW TEXT)
+// SEND MESSAGE
 // ==============================================
 async function sendMessage() {
   const text = messageInput.value.trim();
@@ -959,7 +1255,7 @@ messageInput.addEventListener('keydown', (e) => {
 sendButton.addEventListener('click', sendMessage);
 
 // ==============================================
-// RENDER MESSAGES (WhatsApp Style)
+// RENDER MESSAGES
 // ==============================================
 function renderMessages() {
   if (!messagesContainer) return;
@@ -1037,7 +1333,96 @@ function scrollToBottom() {
 }
 
 // ==============================================
-// DELETE ALL MESSAGES (PERMANENT)
+// PASSWORD MANAGEMENT
+// ==============================================
+passwordBtn.addEventListener('click', () => {
+  passwordModal.style.display = 'flex';
+  oldPasswordInput.value = '';
+  newPasswordInput.value = '';
+  confirmPasswordInput.value = '';
+  passwordWarning.style.display = 'none';
+  passwordWarning.textContent = '';
+});
+
+cancelPasswordModal.addEventListener('click', () => {
+  passwordModal.style.display = 'none';
+});
+
+confirmPasswordModal.addEventListener('click', async () => {
+  const oldPassword = oldPasswordInput.value.trim();
+  const newPassword = newPasswordInput.value.trim();
+  const confirmPassword = confirmPasswordInput.value.trim();
+  
+  // Validate old password
+  if (!oldPassword) {
+    passwordWarning.textContent = 'Please enter current password';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  const isValidOld = await isValidPassword(currentUser, oldPassword);
+  if (!isValidOld) {
+    passwordWarning.textContent = 'Current password is incorrect';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  // Validate new password
+  if (!newPassword) {
+    passwordWarning.textContent = 'Please enter new password';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  if (newPassword.length < 6 || newPassword.length > 12) {
+    passwordWarning.textContent = 'Password must be 6-12 digits';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  if (!/^\d+$/.test(newPassword)) {
+    passwordWarning.textContent = 'Password must contain only digits';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  if (newPassword !== confirmPassword) {
+    passwordWarning.textContent = 'Passwords do not match';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  // Check if password is used by other user
+  const isUsedByOther = await isPasswordUsedByOther(currentUser, newPassword);
+  if (isUsedByOther) {
+    passwordWarning.textContent = 'This password is already used by the other user. Please choose a different one.';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  // Check if password is same as current user's permanent password
+  if (newPassword === PERMANENT_PASSWORDS[currentUser]) {
+    passwordWarning.textContent = 'This is your permanent password. Please choose a different alternative.';
+    passwordWarning.style.display = 'block';
+    return;
+  }
+  
+  // Set alternative password
+  await setAlternativePassword(currentUser, newPassword);
+  passwordModal.style.display = 'none';
+  
+  // Show success feedback (optional)
+  const originalText = statusText.textContent;
+  statusText.textContent = '✓ Alternative password set';
+  setTimeout(() => {
+    if (currentUser && statusText) {
+      statusText.textContent = originalText;
+    }
+  }, 2000);
+});
+
+// ==============================================
+// DELETE ALL MESSAGES
 // ==============================================
 deleteAllBtn.addEventListener('click', () => {
   confirmModal.style.display = 'flex';
